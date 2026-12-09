@@ -1,0 +1,150 @@
+# DeepResearch Agent
+
+> LangGraph 多智能体深度研究 · 本地 RAG · 上下文/记忆策略 · 可评测
+
+![Python](https://img.shields.io/badge/Python-3.12-3776AB?logo=python&logoColor=white)
+![LangGraph](https://img.shields.io/badge/LangGraph-multi--agent-1C3C3C)
+![FastAPI](https://img.shields.io/badge/FastAPI-WebSocket-009688?logo=fastapi&logoColor=white)
+
+![DeepResearch 首页](docs/images/deepsearch-agent-home.jpg)
+
+基于 [didilili/ai-agents-from-zero](https://github.com/didilili/ai-agents-from-zero) 实战项目与配套仓库 [deepsearch-agents](https://github.com/didilili/deepsearch-agents) 二次开发。原始版权归原作者；本仓库的工程化改造、评测与文档由我完成。来源与许可见 [NOTICE](NOTICE)。
+
+## 项目简介
+
+面向复杂研究任务的多智能体系统。用户给出研究目标，系统会规划任务，分派网络搜索、数据库查询、本地知识库检索和文件读取等子任务，汇总证据后生成回答、Markdown 或 PDF。后端使用 FastAPI + WebSocket，编排使用 LangGraph supervisor + 专家子图。
+
+## 核心能力
+
+- **多智能体编排**：`supervisor ↔ tools` 主图 + 网络/数据库/知识库专家子图；写文件前 HITL 审批；子图独立 checkpoint 续跑。
+- **本地 RAG**：PDF/DOCX/Markdown 解析、结构感知/父子切片、BM25 + embedding、RRF、rerank、引用。
+- **上下文工程**：截断 / LLM 摘要 / 结构化证据 + 原文落盘三种策略。
+- **记忆管理**：会话缓冲 / episodic 摘要 / 多类型长期记忆。
+- **工具与安全**：SQL Guard（AST、只读、表白名单、自动 LIMIT）、Tavily/fixture 搜索降级。
+- **可观测与评测**：JSONL trace；检索、上下文、记忆 runner 与数据集。
+- **工程化**：SQLite checkpoint、FastAPI/WebSocket、React 前端、Docker/MySQL 可选。
+
+## 我的工作
+
+| 模块 | 内容 | 入口 |
+|---|---|---|
+| Agent 编排 | 从 DeepAgents 切换为 LangGraph 原生 `supervisor ↔ tools` 主图 + 专家子图；保留 DeepAgents 作为对照后端 | `app/agent/graph/` |
+| 本地 RAG | PDF/DOCX/Markdown 解析、结构感知/父子切片、BM25 + embedding、RRF、rerank、引用 | `app/rag/` |
+| 上下文工程 | 截断 / LLM 摘要 / 结构化证据 + 原文落盘三版策略 | `app/agent/context/` |
+| 记忆 | 会话缓冲 / episodic 摘要 / 多类型长期记忆三版 | `app/agent/memory/` |
+| Prompt | 结构化主/子智能体提示词、证据表、失败策略 | `app/prompts/` |
+| SQL 安全 | sqlglot AST 校验、只读、表白名单、自动 LIMIT、超时 | `app/tools/db/` |
+| 搜索降级 | Tavily + fixture provider，离线可演示 | `app/tools/search/` |
+| 可观测与评测 | JSONL trace；检索 / 上下文 / 记忆 runner 与数据集 | `app/observability/`、`evals/` |
+
+## 架构
+
+![系统架构](docs/images/deepsearch-system-architecture.svg)
+
+```text
+浏览器 (Vite)
+  -> FastAPI / WebSocket
+     -> LangGraph supervisor
+        ├─ 网络搜索子图 (Tavily / fixture)
+        ├─ 数据库子图 (SQLite / MySQL + SQL Guard)
+        ├─ 知识库子图 (本地 RAG / 可选 RAGFlow)
+        └─ 文件子图 (Markdown / PDF)
+     -> SQLite checkpoint / memory / JSONL trace
+     -> evals (检索、上下文、记忆)
+```
+
+## 快速开始
+
+环境：Python 3.12、[uv](https://docs.astral.sh/uv/)、Node.js。
+
+```bash
+# 1. 后端依赖
+uv sync
+# 如果 uv.lock 与本地环境不一致：
+# uv pip install -r requirements.txt
+
+# 2. 配置
+cp .env.example .env
+# 至少填写 OPENAI_API_KEY；默认 EMBEDDING_BACKEND=hash，可离线跑
+
+# 3. 初始化 SQLite 业务库
+uv run python scripts/init_local_db.py --force
+
+# 4. 构建本地 RAG 索引（示例语料在 docs/knowledge_base/sample/）
+uv run python -m app.rag.ingest --source docs/knowledge_base --index data/index --version v2 --embedding hash
+
+# 5. 预检 + 冒烟
+uv run python scripts/preflight.py --skip-llm
+uv run python scripts/smoke_test.py
+
+# 6. 启动后端
+uv run uvicorn app.api.server:app --host 127.0.0.1 --port 8000
+
+# 7. 启动前端（另开终端）
+cd frontend
+npm install
+npm run dev
+```
+
+Windows 一键启动：
+
+```powershell
+powershell -ExecutionPolicy Bypass -File scripts/dev.ps1
+```
+
+访问：
+
+- 前端：<http://localhost:5173>
+- 健康检查：<http://127.0.0.1:8000/api/health>
+- 记忆：<http://127.0.0.1:8000/api/memory?user_id=default_user>
+
+## 评测
+
+```bash
+# 检索：v1 / v2 / v3
+uv run python -m evals.runners.run_retrieval --version v1 --k 5 --index data/index
+uv run python -m evals.runners.run_retrieval --version v2 --k 5 --index data/index
+
+# 上下文
+uv run python -m evals.runners.run_context --cases 2
+
+# 记忆
+uv run python -m evals.runners.run_memory --mode rule
+uv run python -m evals.runners.run_memory --mode llm --limit 2
+```
+
+结果写入 `evals/results/`（不提交），人读报告在 `evals/reports/`。
+
+## 目录结构
+
+```text
+app/
+  agent/
+    graph/          # LangGraph supervisor + 专家子图
+    context/        # 上下文三版策略
+    memory/         # 记忆三版策略
+    orchestration/  # 并行、预算
+    subagents/      # 网络 / 数据库 / 知识库子智能体
+  rag/              # 解析、切片、embedding、索引、检索、rerank
+  tools/
+    db/             # SQL Guard 与 SQLite/MySQL 后端
+    search/         # Tavily / fixture
+  observability/    # JSONL trace
+evals/              # 数据集、指标、runner、报告
+tests/              # 单元 + 集成测试
+scripts/            # 初始化、预检、冒烟、启动
+frontend/           # React + Vite
+docs/knowledge_base # 示例语料（可替换为自己的 PDF/Markdown）
+```
+
+## 设计说明
+
+- 默认 `EMBEDDING_BACKEND=hash`，零依赖启动；有 embedding 额度时切换 `zhipu` 获得语义检索。
+- RAGFlow、Docker、MySQL 都是可选后端；默认本地 SQLite + 本地索引。
+- `docs/knowledge_base/sample/` 提供自写示例语料，可直接替换为自己的 PDF/Markdown。
+
+## 来源与许可
+
+- 上游教程：<https://github.com/didilili/ai-agents-from-zero>
+- 上游项目：<https://github.com/didilili/deepsearch-agents>
+- 来源、版权与许可见 [NOTICE](NOTICE)。

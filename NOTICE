@@ -1,0 +1,25 @@
+This repository is a derivative of:
+
+  deepsearch-agents
+  https://github.com/didilili/deepsearch-agents
+  Author: didilili
+  Upstream baseline commit: 075a533
+  The upstream repository does not declare a license.
+
+This repository is maintained for personal study and portfolio display only.
+It does not grant any additional rights to the upstream code.
+
+Modifications by Jiao Pengju (2026):
+- Switched the agent runtime from DeepAgents to a native LangGraph
+  supervisor + expert subgraphs, keeping DeepAgents as a comparison backend.
+- Added a local RAG pipeline: loaders, structure-aware/parent-child chunkers,
+  BM25 + embedding retrieval, RRF, rerank, citations.
+- Added three context strategies (truncate / LLM summary / structured evidence).
+- Added three memory strategies (session buffer / episodic summary / multi-type
+  long-term memory).
+- Added structured prompt sets, SQL Guard, search fallback providers, and
+  JSONL tracing.
+- Added evaluation runners, datasets and tests.
+
+If you are the copyright holder and have concerns about this repository,
+please open an issue in this repository.
