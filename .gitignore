@@ -1,0 +1,97 @@
+# See http://help.github.com/ignore-files/ for more about ignoring files.
+
+# compiled output
+/dist
+/tmp
+app/output
+app/updated
+/out-tsc
+# Only exists if Bazel was run
+/bazel-out
+
+# dependencies
+/node_modules
+frontend/node_modules/
+frontend/dist/
+frontend/.vite/
+.pnpm-store/
+.npm-cache
+.angular/
+
+# Python
+.venv/
+.uv-cache/
+venv/
+env/
+.env
+__pycache__/
+*.py[cod]
+*$py.class
+*.pyc
+
+# profiling files
+chrome-profiler-events*.json
+speed-measure-plugin*.json
+
+# IDEs and editors
+/.idea
+.project
+.classpath
+.c9/
+*.launch
+.settings/
+*.sublime-workspace
+
+# IDE - VSCode
+.vscode/*
+!.vscode/settings.json
+!.vscode/tasks.json
+!.vscode/launch.json
+!.vscode/extensions.json
+.history/*
+
+# misc
+/.angular/cache
+/.sass-cache
+/connect.lock
+/coverage
+/libpeerconnection.log
+npm-debug.log
+yarn-error.log
+testem.log
+/typings
+
+# System Files
+.DS_Store
+Thumbs.db
+
+# ---- v2 本地运行产物（保留 data/fixtures 用于离线演示）----
+data/*.db
+data/*.db-*
+data/local.sqlite.sql
+data/index/
+data/index*/
+data/models/
+data/checkpoints.db*
+data/traces/
+data/context/
+data/uploads/
+data/test_memory.db
+evals/cache/
+evals/results/
+outputs/
+logs/
+.pytest_cache/
+.ruff_cache/
+
+# ---- 学习 / 面试 / 个人文档（不进入公开仓库）----
+docs/learn/
+docs/iterations/
+docs/adr/
+docs/pdf/
+docs/interview-map.md
+docs/resume.md
+README-v2.md
+docs/knowledge_base/*.pdf
+docs/knowledge_base/**/*.pdf
+.vscode/

@@ -1,0 +1,52 @@
+[project]
+name = "deepsearch-agents"
+version = "0.1.0"
+description = "Deep research multi-agent system with LangGraph, local RAG and evaluation."
+requires-python = ">=3.12,<3.13"
+dependencies = [
+    "aiofiles>=23.0.0",
+    "deepagents==0.5.7",  # legacy backend (optional, AGENT_BACKEND=deepagents)
+    "fastapi>=0.100.0",
+    "langchain==1.2.17",
+    "langchain-community>=0.2.0",
+    "langchain-core>=0.2.0",
+    "langchain-openai==1.2.1",
+    "langgraph==1.1.10",
+    "markdown>=3.5",
+    "mysql-connector-python>=8.0.0",
+    "openai>=1.0.0",
+    "openpyxl>=3.1.0",
+    "pandas>=2.0.0",
+    "pydantic>=2.0.0",
+    "pypdf>=3.0.0",
+    "python-docx>=1.0.0",
+    "python-dotenv==1.2.2",
+    "python-multipart>=0.0.6",
+    "pyyaml>=6.0",
+    "ragflow-sdk>=0.1.0",
+    "reportlab>=4.0.0",
+    "requests>=2.31.0",
+    "tavily-python==0.7.24",
+    "typing-extensions>=4.5.0",
+    "uvicorn[standard]>=0.20.0",
+    # v2: local RAG / SQL guard / persistence / tests
+    "rank-bm25==0.2.2",
+    "jieba==0.42.1",
+    "pymupdf==2.0",
+    "pymupdf4llm==2.0",
+    "sqlglot==30.25.0",
+    "langgraph-checkpoint-sqlite==3.1.2",
+    "aiosqlite==0.22.1",
+    "pydantic-settings==2.14.1",
+    "jinja2==3.1.6",
+    "pytest==9.1.1",
+    "pytest-asyncio==1.4.1",
+]
+
+[tool.uv]
+package = false
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["."]
+asyncio_mode = "auto"
