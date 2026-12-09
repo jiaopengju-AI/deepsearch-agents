@@ -1,0 +1,31 @@
+{"id": "r01", "query": "2026数字人电商直播政策从什么阶段转向什么阶段", "gold": [{"title": "2026数字人电商直播白皮书", "pages": [13]}]}
+{"id": "r02", "query": "数字人直播监管对AI身份标识和数据留存有什么要求", "gold": [{"title": "2026数字人电商直播白皮书", "pages": [13]}]}
+{"id": "r03", "query": "2026年全球电商AI应用的主要趋势有哪些", "gold": [{"title": "全球电商行业AI应用研究报告2025", "pages": [44, 46, 50]}]}
+{"id": "r04", "query": "直播电商在美国的市场规模预测", "gold": [{"title": "全球电商行业AI应用研究报告2025", "pages": [46]}]}
+{"id": "r05", "query": "中国央行2025年第四季度货币政策的主要思路", "gold": [{"title": "中国人民银行2025年第四季度中国货币政策执行报告63页", "pages": [2]}]}
+{"id": "r06", "query": "2026年全球投资展望的主要资产配置观点", "gold": [{"title": "贝莱德BlackRock2026年全球投资展望报告17页", "pages": [15]}]}
+{"id": "r07", "query": "2025年四季度投资者情绪调查的主要结论", "gold": [{"title": "长江商学院2025年投资者情绪问卷调查CKISS四季度报告63页", "pages": [2]}]}
+{"id": "r08", "query": "数字人直播相比真人直播的优势和劣势", "gold": [{"title": "2026数字人电商直播白皮书", "pages": [20, 25, 45]}]}
+{"id": "r09", "query": "电商行业AI在客服、推荐、内容生产中的应用", "gold": [{"title": "全球电商行业AI应用研究报告2025", "pages": [24, 51]}]}
+{"id": "r10", "query": "货币政策报告如何分析利率和通胀", "gold": [{"title": "中国人民银行2025年第四季度中国货币政策执行报告63页", "pages": [16, 20]}]}
+{"id": "r11", "query": "数字人直播靠什么破解传统直播的审美疲劳和转化瓶颈", "gold": [{"title": "2026数字人电商直播白皮书", "pages": [16]}], "difficulty": "multi_entity", "source": "manual"}
+{"id": "r12", "query": "京东数字人直播的一键开播、智播和复刻三种模式分别解决什么问题", "gold": [{"title": "2026数字人电商直播白皮书", "pages": [32]}], "difficulty": "multi_entity", "source": "manual"}
+{"id": "r13", "query": "京麦服务市场对数字人服务商和商家起什么作用", "gold": [{"title": "2026数字人电商直播白皮书", "pages": [40]}], "difficulty": "single", "source": "manual"}
+{"id": "r14", "query": "2024年全球电商市场规模排名前两位的是哪两个国家", "gold": [{"title": "全球电商行业AI应用研究报告2025", "pages": [8]}], "difficulty": "numeric", "source": "manual"}
+{"id": "r15", "query": "印尼电商消费中占比最高的三大商品品类是什么", "gold": [{"title": "全球电商行业AI应用研究报告2025", "pages": [16]}], "difficulty": "multi_entity", "source": "manual"}
+{"id": "r16", "query": "世界海关组织估计假冒产品行业总价值是多少，占电商销售额多少", "gold": [{"title": "全球电商行业AI应用研究报告2025", "pages": [32]}], "difficulty": "numeric", "source": "manual"}
+{"id": "r17", "query": "亚马逊搜索栏用户点击完成购买的比例是多少，沃尔玛和Etsy呢", "gold": [{"title": "全球电商行业AI应用研究报告2025", "pages": [40]}], "difficulty": "numeric", "source": "manual"}
+{"id": "r18", "query": "2025年底美国AR用户数量预计多少，占总人口多少", "gold": [{"title": "全球电商行业AI应用研究报告2025", "pages": [48]}], "difficulty": "numeric", "source": "manual"}
+{"id": "r19", "query": "生成式人工智能和代理式人工智能有什么区别", "gold": [{"title": "全球电商行业AI应用研究报告2025", "pages": [24]}], "difficulty": "multi_entity", "source": "manual"}
+{"id": "r20", "query": "2025年中国人民银行的货币政策基调是什么", "gold": [{"title": "中国人民银行2025年第四季度中国货币政策执行报告63页", "pages": [8]}], "difficulty": "single", "source": "manual"}
+{"id": "r21", "query": "2025年全年下调政策利率多少个百分点", "gold": [{"title": "中国人民银行2025年第四季度中国货币政策执行报告63页", "pages": [16]}], "difficulty": "numeric", "source": "manual"}
+{"id": "r22", "query": "2025年末绿色贷款余额是多少，同比增长多少", "gold": [{"title": "中国人民银行2025年第四季度中国货币政策执行报告63页", "pages": [24]}], "difficulty": "numeric", "source": "manual"}
+{"id": "r23", "query": "双边本币互换协议下境外货币当局动用人民币余额是多少", "gold": [{"title": "中国人民银行2025年第四季度中国货币政策执行报告63页", "pages": [32]}], "difficulty": "numeric", "source": "manual"}
+{"id": "r24", "query": "2025年上海黄金交易所黄金成交额和同比增速是多少", "gold": [{"title": "中国人民银行2025年第四季度中国货币政策执行报告63页", "pages": [40]}], "difficulty": "numeric", "source": "manual"}
+{"id": "r25", "query": "贝莱德为什么说分散投资变成了幻象", "gold": [{"title": "贝莱德BlackRock2026年全球投资展望报告17页", "pages": [8]}], "difficulty": "single", "source": "manual"}
+{"id": "r26", "query": "贝莱德的战术配置观点覆盖多长时间，对短期美债什么看法", "gold": [{"title": "贝莱德BlackRock2026年全球投资展望报告17页", "pages": [16]}], "difficulty": "multi_entity", "source": "manual"}
+{"id": "r27", "query": "长江商学院投资者情绪调查更换问卷公司对结果可比性有什么影响", "gold": [{"title": "长江商学院2025年投资者情绪问卷调查CKISS四季度报告63页", "pages": [8]}], "difficulty": "single", "source": "manual"}
+{"id": "r28", "query": "投资者对未来5年中国GDP实际增速的平均预期是多少", "gold": [{"title": "长江商学院2025年投资者情绪问卷调查CKISS四季度报告63页", "pages": [16]}], "difficulty": "numeric", "source": "manual"}
+{"id": "r29", "query": "2025年12月全部A股的换手率当前值是多少", "gold": [{"title": "长江商学院2025年投资者情绪问卷调查CKISS四季度报告63页", "pages": [32]}], "difficulty": "numeric", "source": "manual"}
+{"id": "r30", "query": "A股电子及电子元件行业的上市公司有多少家", "gold": [{"title": "长江商学院2025年投资者情绪问卷调查CKISS四季度报告63页", "pages": [40]}], "difficulty": "numeric", "source": "manual"}
+{"query": "数字人直播间全年GMV达千万级？", "gold": [{"title": "2026数字人电商直播白皮书", "pages": [45]}], "section": "", "source_chunk": "cd3bf90728", "difficulty": "single", "generated": true, "id": "g01"}
