@@ -86,6 +86,7 @@ class Settings(BaseSettings):
     rag_bm25_weight: float = 1.0
     rag_dense_weight: float = 1.0
     rag_enable_query_rewrite: bool = False
+    rag_enable_evidence_followup: bool = False
     rag_enable_llm_rerank: bool = False
 
     # ---- 搜索 ----

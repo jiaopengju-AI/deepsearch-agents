@@ -24,7 +24,7 @@ from app.rag.index.manager import RagIndex, load_index
 from app.rag.query.rewrite import MultiQueryRewriter
 from app.rag.rerankers.heuristic import HeuristicReranker
 from app.rag.retrievers.hybrid import HybridRetriever, reciprocal_rank_fusion
-from app.rag.types import Chunk, RetrievalHit
+from app.rag.types import RetrievalHit
 
 
 class RagPipeline:
@@ -207,14 +207,40 @@ class RagPipeline:
         doc_filter: str = "",
         max_context_chars: int = 4000,
     ) -> dict:
-        hits = self.search(
-            query,
-            top_k=top_k,
-            candidate_k=candidate_k,
-            doc_filter=doc_filter,
-        )
+        settings = get_settings()
+        diagnostics = {}
+        if settings.rag_enable_evidence_followup:
+            from app.rag.adaptive import search_with_evidence_check
+
+            limit = top_k or settings.rag_top_k
+            pool_size = max(limit, candidate_k or settings.rag_candidate_k)
+            trace = search_with_evidence_check(
+                query,
+                lambda text: self.search(
+                    text,
+                    top_k=pool_size,
+                    candidate_k=pool_size,
+                    doc_filter=doc_filter,
+                ),
+                top_k=limit,
+            )
+            hits = trace.hits
+            diagnostics["evidence_followup"] = {
+                "queries": trace.queries,
+                "requirements": trace.requirements,
+                "first_pass_coverage": trace.first_pass_coverage,
+                "promoted": trace.promoted,
+            }
+        else:
+            hits = self.search(
+                query,
+                top_k=top_k,
+                candidate_k=candidate_k,
+                doc_filter=doc_filter,
+            )
         context = self.format_context(hits, max_chars=max_context_chars)
         return {
+            **diagnostics,
             "query": query,
             "index_version": self.index.meta.get("version"),
             "embedder": self.index.meta.get("embedder"),
