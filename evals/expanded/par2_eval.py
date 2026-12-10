@@ -67,6 +67,7 @@ def main():
         "--model", help="Model name served by a local OpenAI-compatible endpoint"
     )
     parser.add_argument("--base-url", default="http://127.0.0.1:11434/v1")
+    parser.add_argument("--suite", choices=["original", "expanded"], default="original")
     args = parser.parse_args()
     complete = fixture_controller
     backend = "fixture"
@@ -99,8 +100,11 @@ def main():
     )
     get_settings.cache_clear()
     embedder = LocalBGEEmbedder(get_settings().local_embedding_dir)
-    chunks, cases = build_fixture()
-    index_dir = RESULTS / "challenge_index"
+    chunks, cases = build_fixture(expanded=args.suite == "expanded")
+    assert len(cases) == (120 if args.suite == "expanded" else 24)
+    assert len({case["id"] for case in cases}) == len(cases)
+    assert len({case["query"] for case in cases}) == len(cases)
+    index_dir = RESULTS / f"par2_{args.suite}_index"
     build_index(chunks, embedder, index_dir, version="v2", chunker="fixture")
     pipeline = RagPipeline(index_dir, version="v2", embedder=embedder, rerank=False)
 
@@ -133,9 +137,21 @@ def main():
                     ms=elapsed,
                 )
             )
-    save(f"par2_{backend}.jsonl", rows)
+    suffix = "_expanded" if args.suite == "expanded" else ""
+    save(f"par2_{backend}{suffix}.jsonl", rows)
     for mode in ("single", "anchor", "iterative", "full"):
         subset = [r for r in rows if r["mode"] == mode]
+        answerable = [r for r in subset if r["complete"] is not None]
+        unsupported = [r for r in subset if r["complete"] is None]
+        print(
+            mode,
+            "all_answerable",
+            f"{sum(r['complete'] for r in answerable)}/{len(answerable)}",
+            "unsupported_marked_sufficient",
+            f"{sum(r['stop_reason'] == 'sufficient' for r in unsupported)}/{len(unsupported)}"
+            if mode != "single"
+            else "N/A",
+        )
         print(
             mode,
             {
