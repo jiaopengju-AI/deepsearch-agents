@@ -100,13 +100,28 @@ powershell -ExecutionPolicy Bypass -File scripts/dev.ps1
 
 ## 评测
 
+### 扩充评测结果
+
+检索、上下文和记忆各有 **120 个案例**。以下为本地开发回归结果。
+
+| 套件 | 对照结果 |
+| --- | --- |
+| 检索 | 同一批题跑七组配置。BM25 前五找齐 **85/120**，BM25 + 向量等权融合找齐 **95/120**（+8.3 个百分点），其中跨文档题找齐从 **5/20** 提升到 **9/20**。|
+| 上下文 | 900 token 预算下，修订值、来源和范围三项齐备的案例数为 **截断 50/120、摘要 110/120、分层 100/120**。摘要和分层使用离线抽取夹具。|
+| 记忆 | 预置候选下，长期记忆策略通过 **20/20** 次更新和 **10/10** 次撤回。作用域复测发现，**13/13** 条一次性要求在查询长期默认时仍被注入。|
+| 回归 | 编排用例 **6/6** 通过，pytest **37/37** 通过。|
+
+“找齐”要求前五个检索结果覆盖题目所需的全部标注证据。查询改写使用规则夹具，真实生成模型的改写、摘要和记忆抽取效果待测。[完整对照表与复现命令](evals/expanded/README.md)
+
+### 基础评测命令
+
 ```bash
 # 检索：v1 / v2 / v3
 uv run python -m evals.runners.run_retrieval --version v1 --k 5 --index data/index
 uv run python -m evals.runners.run_retrieval --version v2 --k 5 --index data/index
 
 # 上下文
-uv run python -m evals.runners.run_context --cases 2
+uv run python -m evals.runners.run_context --limit 2
 
 # 记忆
 uv run python -m evals.runners.run_memory --mode rule
@@ -148,7 +163,3 @@ docs/knowledge_base # 示例语料（可替换为自己的 PDF/Markdown）
 - 上游教程：<https://github.com/didilili/ai-agents-from-zero>
 - 上游项目：<https://github.com/didilili/deepsearch-agents>
 - 来源、版权与许可见 [NOTICE](NOTICE)。
-
-### 扩充评测
-
-复现方式、数据说明及本地对照结果见 [扩充评测](evals/expanded/README.md)。
