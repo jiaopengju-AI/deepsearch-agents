@@ -19,7 +19,7 @@
 - **多智能体编排**：`supervisor ↔ tools` 主图 + 网络/数据库/知识库专家子图；写文件前 HITL 审批；子图独立 checkpoint 续跑。
 - **本地 RAG**：PDF/DOCX/Markdown 解析、结构感知/父子切片、BM25 + embedding、RRF、rerank、引用。
 - **上下文工程**：截断、LLM 摘要、分层上下文，以及 LangGraph 可选的原始证据回读。
-- **记忆管理**：会话缓冲 / episodic 摘要 / 多类型长期记忆。
+- **记忆管理**：会话缓冲 / episodic 摘要 / 词面长期记忆 / 向量长期记忆。
 - **工具与安全**：SQL Guard（AST、只读、表白名单、自动 LIMIT）、Tavily/fixture 搜索降级。
 - **可观测与评测**：JSONL trace；检索、上下文、记忆 runner 与数据集。
 - **工程化**：SQLite checkpoint、FastAPI/WebSocket、React 前端、Docker/MySQL 可选。
@@ -31,7 +31,7 @@
 | Agent 编排 | 从 DeepAgents 切换为 LangGraph 原生 `supervisor ↔ tools` 主图 + 专家子图；保留 DeepAgents 作为对照后端 | `app/agent/graph/` |
 | 本地 RAG | PDF/DOCX/Markdown 解析、结构感知/父子切片、BM25 + embedding、RRF、rerank、引用 | `app/rag/` |
 | 上下文工程 | 截断、摘要、分层、按需证据回读 | `app/agent/context/` |
-| 记忆 | 会话缓冲 / episodic 摘要 / 多类型长期记忆三版 | `app/agent/memory/` |
+| 记忆 | v1 会话缓冲 / v2 任务摘要 / v3 词面长期记忆 / v4 向量长期记忆 | `app/agent/memory/` |
 | Prompt | 结构化主/子智能体提示词、证据表、失败策略 | `app/prompts/` |
 | SQL 安全 | sqlglot AST 校验、只读、表白名单、自动 LIMIT、超时 | `app/tools/db/` |
 | 搜索降级 | Tavily + fixture provider，离线可演示 | `app/tools/search/` |
@@ -108,10 +108,12 @@ powershell -ExecutionPolicy Bypass -File scripts/dev.ps1
 | --- | --- |
 | 检索 | 同一批题跑七组配置。BM25 前五找齐 **85/120**，BM25 + 向量等权融合找齐 **95/120**（+8.3 个百分点），其中跨文档题找齐从 **5/20** 提升到 **9/20**。|
 | 上下文 | 900 token 预算下，修订值、来源和范围三项齐备的案例数为 **截断 50/120、摘要 110/120、分层 100/120**。摘要和分层使用离线抽取夹具。|
-| 记忆 | 预置候选下，长期记忆策略通过 **20/20** 次更新和 **10/10** 次撤回。作用域复测发现，**13/13** 条一次性要求在查询长期默认时仍被注入。|
+| 记忆 | 预置候选下，长期记忆策略通过 **20/20** 次更新和 **10/10** 次撤回。作用域修复将临时要求误注入长期默认从 **13/13 降至 0/13**，显式历史召回维持 **13/13**。|
 | 回归 | 编排用例 **6/6** 通过，pytest **37/37** 通过。|
 
 “找齐”要求前五个检索结果覆盖题目所需的全部标注证据。查询改写使用规则夹具，真实生成模型的改写、摘要和记忆抽取效果待测。[完整对照表与复现命令](evals/expanded/README.md)
+
+记忆 v4（本地 BGE 向量检索）以 `MEMORY_STRATEGY=v4` 启用。48 道原留出题中 v4 为 **40/48**，v3 为 **34/48**。新增 120 道先冻结的确认题后，v4 在自然改写上提升至 **16/20**（v3 **9/20**），但仅凭编号查询时为 **4/20**（v3 **20/20**）。[扩评对照与复现](evals/expanded/README.md#v4-独立策略与确认集)
 
 ### PAR2-RAG 检索实验
 
@@ -160,7 +162,7 @@ app/
   agent/
     graph/          # LangGraph supervisor + 专家子图
     context/        # 上下文策略
-    memory/         # 记忆三版策略
+    memory/         # 记忆 v1 至 v4
     orchestration/  # 并行、预算
     subagents/      # 网络 / 数据库 / 知识库子智能体
   rag/              # 解析、切片、embedding、索引、检索、rerank
