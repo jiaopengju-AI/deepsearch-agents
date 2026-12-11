@@ -181,17 +181,42 @@ def main():
 
     parser = ArgumentParser()
     parser.add_argument("--index", type=Path, default=REPO / "data" / "index_local")
-    parser.add_argument("--output", type=Path, required=True)
+    parser.add_argument(
+        "--output", type=Path, help="Full replay input with tool observations"
+    )
+    parser.add_argument(
+        "--manifest", type=Path, help="Reviewable index without full observations"
+    )
     args = parser.parse_args()
+    if args.output is None and args.manifest is None:
+        parser.error("provide --output or --manifest")
     rows = cases(args.index)
     assert len({row.id for row in rows}) == len(rows) == 120
     for row in rows:
         raw = "\n".join(row.observations)
         assert all(gold in raw for gold in row.required), row.id
-    args.output.parent.mkdir(parents=True, exist_ok=True)
-    with args.output.open("w", encoding="utf8", newline="\n") as out:
-        for row in rows:
-            out.write(json.dumps(asdict(row), ensure_ascii=False) + "\n")
+    for path, manifest_only in ((args.output, False), (args.manifest, True)):
+        if path is None:
+            continue
+        path.parent.mkdir(parents=True, exist_ok=True)
+        with path.open("w", encoding="utf8", newline="\n") as out:
+            for row in rows:
+                record = asdict(row)
+                if manifest_only:
+                    record.pop("observations")
+                    if row.track == "report":
+                        sources = {label.rsplit(" p.", 1)[0] for label in row.required}
+                        record["scenario"] = (
+                            "cross_report" if len(sources) > 1 else "multi_page"
+                        )
+                    elif row.state == "insufficient":
+                        record["scenario"] = "expired_draft_only"
+                    else:
+                        index = int(row.id.rsplit("-", 1)[1])
+                        record["scenario"] = (
+                            "evidence_at_start" if index % 2 else "evidence_at_end"
+                        )
+                out.write(json.dumps(record, ensure_ascii=False) + "\n")
     print(Counter((row.split, row.track) for row in rows))
 
 
