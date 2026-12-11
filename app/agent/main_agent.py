@@ -133,12 +133,13 @@ async def run_deep_agent(
     # v1 只读同 thread 的会话缓冲；v2 读 episodic；v3 读四类记忆。
     memory_strategy = None
     memory_context = ""
-    if resume is None:
+    if task_query:
         try:
             from app.agent.memory.factory import get_memory_strategy
 
             memory_strategy = get_memory_strategy()
-            memory_context = memory_strategy.read_for_task(user_id, session_id, task_query)
+            if resume is None:
+                memory_context = memory_strategy.read_for_task(user_id, session_id, task_query)
             if memory_context:
                 monitor._emit(
                     "memory_read",
@@ -248,7 +249,7 @@ async def run_deep_agent(
             status = "success"
         else:
             status = "empty"
-        if final_answer and memory_strategy is not None:
+        if status == "success" and memory_strategy is not None:
             try:
                 stored = memory_strategy.write_from_task(
                     user_id,
@@ -291,6 +292,8 @@ async def run_deep_agent(
         reset_current_tracer(trace_token)
         # 任务结束后恢复 ContextVar，避免后续请求复用到本次会话目录或 thread_id
         reset_session_context(session_dir_token, session_id_token)
+
+    return status
 
 
 if __name__ == "__main__":

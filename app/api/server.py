@@ -54,9 +54,6 @@ app = FastAPI(title="DeepSearch API", lifespan=lifespan)
 # 保存 thread_id -> 后台 Agent 任务，用于同一会话任务替换和主动取消
 active_tasks: dict[str, asyncio.Task] = {}
 
-# 记住每个 thread 的 user_id，审批恢复时要用同一个用户去写记忆
-thread_users: dict[str, str] = {}
-
 # output 保存每个会话最终工作区，前端只允许从这里浏览和下载生成文件
 output_dir = project_root / "output"
 output_dir.mkdir(exist_ok=True)
@@ -82,6 +79,10 @@ class TaskRequest(BaseModel):
     thread_id: str | None = None
     # demo 默认同一个用户；跨会话记忆测试时可以传不同的 user_id
     user_id: str = "default_user"
+
+
+# 本地审批恢复复用原任务的请求和用户。
+thread_requests: dict[str, TaskRequest] = {}
 
 
 class ApprovalRequest(BaseModel):
@@ -193,6 +194,12 @@ def _forget_task(thread_id: str, task: asyncio.Task) -> None:
     """
     if active_tasks.get(thread_id) is task:
         active_tasks.pop(thread_id, None)
+        if (
+            task.cancelled()
+            or task.exception() is not None
+            or task.result() != "waiting_approval"
+        ):
+            thread_requests.pop(thread_id, None)
 
 
 @app.post("/api/task")
@@ -211,7 +218,7 @@ async def run_task(request: TaskRequest):
         old_task.cancel()
 
     # create_task 把长耗时 Agent 执行交给事件循环，接口本身不用等待最终结果
-    thread_users[thread_id] = request.user_id
+    thread_requests[thread_id] = request
     task = asyncio.create_task(
         run_deep_agent(request.query, thread_id, request.user_id)
     )
@@ -230,7 +237,8 @@ async def approve_task(thread_id: str, request: ApprovalRequest):
 
     注意：不传 decisions/approved 时按"拒绝"处理（fail-closed）。
     """
-    if not active_tasks.get(thread_id) and thread_id not in thread_users:
+    original_request = thread_requests.get(thread_id)
+    if original_request is None:
         raise HTTPException(status_code=404, detail="任务不存在或已结束")
 
     if request.decisions:
@@ -247,9 +255,9 @@ async def approve_task(thread_id: str, request: ApprovalRequest):
 
     task = asyncio.create_task(
         run_deep_agent(
-            "",
+            original_request.query,
             thread_id,
-            thread_users.get(thread_id, "default_user"),
+            original_request.user_id,
             resume=resume_value,
         )
     )
