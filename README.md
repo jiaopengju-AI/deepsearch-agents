@@ -128,7 +128,13 @@ powershell -ExecutionPolicy Bypass -File scripts/dev.ps1
 
 ### 上下文续跑实验
 
-新增 120 个场景，在 80 个留出场景上对照相同的预算上限。在 450 token 档，按需回读组的必需证据齐备 **80/80**，原 v2 和 v3 均为 **57/80**。差异来自合成长轨迹，40 个真实报告案例的金标页覆盖均为 **40/40**。v2 和 v3 使用离线抽取夹具，真实模型的答案和引用质量待测。[方法、消融和复现命令](evals/expanded/context_continuation.md)
+按需回读的设计来自 2026 年 11 月 SCH 预印本。评测通过 ICML 2026 的 ACON 所采用的失败对照思路，追踪证据从原始轨迹到压缩后模型输入的去向。实验同时加入 Observation Masking 作为低成本基线。[SCH](https://arxiv.org/abs/2611.24357) · [ACON，ICML 2026](https://proceedings.mlr.press/v306/kang26b.html) · [Observation Masking](https://kairos.jetbrains.com/research/articles/the-complexity-trap)
+
+新增续跑评测包括 80 条合成轨迹和 40 条由真实报告检索题改造的续跑案例，按组分为 40 条开发、80 条留出。[120 条问句、分组与金标](evals/expanded/context_continuation_cases.jsonl)
+
+![450 token 档证据齐备与平均输入量对照](evals/expanded/context_continuation_comparison.png)
+
+450 token 档 v4 找齐 **80/80**，v2、v3 均为 **57/80**。多出的 23 题来自工具裁剪、主子 Agent 交接和版本冲突，真实报告页覆盖持平。v2、v3 使用离线抽取夹具，指标衡量必需证据在模型输入中是否可见。[论文与实现对应关系、分题型结果、原文位置对照](evals/expanded/context_continuation.md)
 
 ### 基础评测命令
 
