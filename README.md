@@ -128,6 +128,8 @@ powershell -ExecutionPolicy Bypass -File scripts/dev.ps1
 
 找齐要求前五覆盖全部金标证据。两阶段比仅迭代多找齐 1 道双跳题，但少找齐 11 道并行比较题。实验运行本地 BM25、BGE 与 RRF，规划和证据判断使用确定性控制器。真实 LLM 与真实报告的端到端收益待测。[结果、消融口径与复现命令](evals/expanded/par2_expanded.md)
 
+同一个通用离线控制器在全量 120 道真实报告题上，单轮、仅覆盖扩展、仅迭代、两阶段分别找齐 **98/120、93/120、95/120、91/120**。真实报告当前以单轮为基线。两套语料的同控制器对照、分题型结果与复现方式见 [全量检索对照](evals/expanded/par2_full.md)。
+
 ### 上下文续跑实验
 
 按需回读的设计来自 2026 年 11 月 SCH 预印本。评测通过 ICML 2026 的 ACON 所采用的失败对照思路，追踪证据从原始轨迹到压缩后模型输入的去向。实验同时加入 Observation Masking 作为低成本基线。[SCH](https://arxiv.org/abs/2611.24357) · [ACON，ICML 2026](https://proceedings.mlr.press/v306/kang26b.html) · [Observation Masking](https://kairos.jetbrains.com/research/articles/the-complexity-trap)
