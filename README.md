@@ -18,7 +18,7 @@
 
 - **多智能体编排**：`supervisor ↔ tools` 主图 + 网络/数据库/知识库专家子图；写文件前 HITL 审批；子图独立 checkpoint 续跑。
 - **本地 RAG**：PDF/DOCX/Markdown 解析、结构感知/父子切片、BM25 + embedding、RRF、rerank、引用。
-- **上下文工程**：截断 / LLM 摘要 / 结构化证据 + 原文落盘三种策略。
+- **上下文工程**：截断、LLM 摘要、分层上下文，以及 LangGraph 可选的原始证据回读。
 - **记忆管理**：会话缓冲 / episodic 摘要 / 多类型长期记忆。
 - **工具与安全**：SQL Guard（AST、只读、表白名单、自动 LIMIT）、Tavily/fixture 搜索降级。
 - **可观测与评测**：JSONL trace；检索、上下文、记忆 runner 与数据集。
@@ -30,7 +30,7 @@
 |---|---|---|
 | Agent 编排 | 从 DeepAgents 切换为 LangGraph 原生 `supervisor ↔ tools` 主图 + 专家子图；保留 DeepAgents 作为对照后端 | `app/agent/graph/` |
 | 本地 RAG | PDF/DOCX/Markdown 解析、结构感知/父子切片、BM25 + embedding、RRF、rerank、引用 | `app/rag/` |
-| 上下文工程 | 截断 / LLM 摘要 / 结构化证据 + 原文落盘三版策略 | `app/agent/context/` |
+| 上下文工程 | 截断、摘要、分层、按需证据回读 | `app/agent/context/` |
 | 记忆 | 会话缓冲 / episodic 摘要 / 多类型长期记忆三版 | `app/agent/memory/` |
 | Prompt | 结构化主/子智能体提示词、证据表、失败策略 | `app/prompts/` |
 | SQL 安全 | sqlglot AST 校验、只读、表白名单、自动 LIMIT、超时 | `app/tools/db/` |
@@ -126,6 +126,10 @@ powershell -ExecutionPolicy Bypass -File scripts/dev.ps1
 
 找齐要求前五覆盖全部金标证据。两阶段比仅迭代多找齐 1 道双跳题，但少找齐 11 道并行比较题。实验运行本地 BM25、BGE 与 RRF，规划和证据判断使用确定性控制器。真实 LLM 与真实报告的端到端收益待测。[结果、消融口径与复现命令](evals/expanded/par2_expanded.md)
 
+### 上下文续跑实验
+
+新增 120 个场景，在 80 个留出场景上对照相同的预算上限。在 450 token 档，按需回读组的必需证据齐备 **80/80**，原 v2 和 v3 均为 **57/80**。差异来自合成长轨迹，40 个真实报告案例的金标页覆盖均为 **40/40**。v2 和 v3 使用离线抽取夹具，真实模型的答案和引用质量待测。[方法、消融和复现命令](evals/expanded/context_continuation.md)
+
 ### 基础评测命令
 
 ```bash
@@ -149,7 +153,7 @@ uv run python -m evals.runners.run_memory --mode llm --limit 2
 app/
   agent/
     graph/          # LangGraph supervisor + 专家子图
-    context/        # 上下文三版策略
+    context/        # 上下文策略
     memory/         # 记忆三版策略
     orchestration/  # 并行、预算
     subagents/      # 网络 / 数据库 / 知识库子智能体

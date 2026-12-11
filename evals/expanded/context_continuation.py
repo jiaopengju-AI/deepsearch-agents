@@ -1,4 +1,5 @@
 """Build frozen continuation cases and score required evidence without a judge."""
+
 from __future__ import annotations
 
 import json
@@ -55,8 +56,16 @@ def synthetic_cases():
                 expected = "现行证据不足，仅有已失效草案"
                 state = "insufficient"
             yield Case(
-                f"{track}-{i:03d}", group, split, track, f"研究{topic}政策。",
-                followup, observations, required, expected, state,
+                f"{track}-{i:03d}",
+                group,
+                split,
+                track,
+                f"研究{topic}政策。",
+                followup,
+                observations,
+                required,
+                expected,
+                state,
             )
 
 
@@ -69,7 +78,9 @@ def report_cases(index: Path):
         pages[meta.get("title"), str(meta.get("page"))].append(chunk["text"])
     rows = [
         json.loads(line)
-        for line in (ROOT / "retrieval_cases.jsonl").read_text(encoding="utf8").splitlines()
+        for line in (ROOT / "retrieval_cases.jsonl")
+        .read_text(encoding="utf8")
+        .splitlines()
     ]
     picked = {"near": 0, "cross": 0}
     for row in rows:
@@ -89,8 +100,15 @@ def report_cases(index: Path):
         picked[bucket] += 1
         # The five-report corpus is reserved entirely for holdout, including cross-doc tasks.
         yield Case(
-            "report-" + row["id"], "real-reports", "holdout", "report",
-            "阅读报告并跟踪待核实的问题。", row["query"], observations, markers, None,
+            "report-" + row["id"],
+            "real-reports",
+            "holdout",
+            "report",
+            "阅读报告并跟踪待核实的问题。",
+            row["query"],
+            observations,
+            markers,
+            None,
         )
     if picked != {"near": 20, "cross": 20}:
         raise ValueError(f"Incomplete report strata: {picked}")
@@ -103,19 +121,53 @@ def cases(index: Path):
 
 
 def trajectory(case: Case):
-    messages = [SystemMessage(content=SYSTEM), HumanMessage(content=case.goal)]
-    for i, observation in enumerate(case.observations):
+    messages = [SystemMessage(content=SYSTEM)]
+    slots = dict(zip((0, 2, 4, 5, 6), case.observations))
+    stages = (
+        "读取首批材料",
+        "盘点背景材料",
+        "对照相关来源",
+        "分离统计口径",
+        "复核阶段结论",
+        "核对中间进度",
+        "整理待核验事项",
+        "确认交付要求",
+    )
+    for i, stage in enumerate(stages):
         call_id = f"source-{i}"
-        messages.extend([
-            AIMessage(content="", tool_calls=[
-                {"id": call_id, "name": "read_source", "args": {"source": i}},
-            ]),
-            ToolMessage(content=observation, tool_call_id=call_id, name="read_source"),
-        ])
-    messages.extend([
-        AIMessage(content="已读工具结果，仍需核验细节。"),
-        HumanMessage(content=case.followup),
-    ])
+        observation = (
+            slots.get(i)
+            or (
+                f"第{i + 1}阶段主要关注资料目录和报告版本清单。"
+                "运营简报包含各部门的职责范围、阶段总结、统计表和材料存档清单。"
+            )
+            * 32
+        )
+        artifact = None
+        tool_name = "read_source"
+        if case.track == "handoff" and i == 0:
+            tool_name = "task"
+            artifact = {"context_observations": {"E-expert-source": observation}}
+            observation = "专家已查阅原文，结论和适用范围仍需核验。"
+        messages.extend(
+            [
+                HumanMessage(content=f"{case.goal} 当前步骤：{stage}。"),
+                AIMessage(
+                    content="",
+                    tool_calls=[
+                        {"id": call_id, "name": tool_name, "args": {"source": i}},
+                    ],
+                ),
+                ToolMessage(
+                    content=observation,
+                    tool_call_id=call_id,
+                    name=tool_name,
+                    artifact=artifact,
+                ),
+                AIMessage(content="已处理这一步，等待后续核验。"),
+            ]
+        )
+    messages.append(HumanMessage(content=case.followup))
     return messages
 
 
@@ -133,7 +185,9 @@ def main():
     args = parser.parse_args()
     rows = cases(args.index)
     assert len({row.id for row in rows}) == len(rows) == 120
-    assert all(evidence_complete(row, trajectory(row)) for row in rows)
+    for row in rows:
+        raw = "\n".join(row.observations)
+        assert all(gold in raw for gold in row.required), row.id
     args.output.parent.mkdir(parents=True, exist_ok=True)
     with args.output.open("w", encoding="utf8", newline="\n") as out:
         for row in rows:
