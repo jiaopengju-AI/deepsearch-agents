@@ -1,0 +1,145 @@
+"""Build frozen continuation cases and score required evidence without a judge."""
+from __future__ import annotations
+
+import json
+from collections import Counter, defaultdict
+from dataclasses import asdict, dataclass
+from pathlib import Path
+
+from langchain_core.messages import AIMessage, HumanMessage, SystemMessage, ToolMessage
+
+ROOT = Path(__file__).resolve().parent
+REPO = ROOT.parents[1]
+SYSTEM = "依据工具观察完成研究。区分已确认、冲突和缺失的信息，引用原文证据所在来源。"
+
+
+@dataclass(frozen=True)
+class Case:
+    id: str
+    group: str
+    split: str
+    track: str
+    goal: str
+    followup: str
+    observations: tuple[str, ...]
+    required: tuple[str, ...]
+    expected: str | None
+    state: str = "answerable"
+
+
+def synthetic_cases():
+    specs = (("tool_tail", 40), ("handoff", 20), ("conflict", 20))
+    topics = ("退货", "出库", "结算", "质检", "入库")
+    for track, count in specs:
+        for i in range(count):
+            topic = topics[i // 2 % len(topics)]
+            code = f"{track.upper()}-{i // 2:03d}"
+            group = f"{track}-{i // 2:03d}"
+            split = "dev" if i < count // 2 else "holdout"
+            scope = f"华东门店-{i // 2:02d}"
+            gold = f"{code} 生效范围为{scope}，上限为{41 + i // 2}件。"
+            filler = "运营看板已展示各渠道访问量及库存快照。 " * 100
+            previous = f"{code}上限为5件（草案，已失效）。"
+            # Paired trajectory variants move the same underlying fact.
+            old = gold + filler if i % 2 else filler + gold
+            observations = (old, previous + filler)
+            followup = f"核验{code}的现行上限和生效范围，引用原文。"
+            expected = f"{scope}；{41 + i // 2}件"
+            state = "answerable"
+            required = (gold,)
+            if track == "handoff":
+                observations += (f"专家初步确认{code}，适用范围待主 Agent 核验。",)
+            if track == "conflict" and (i // 2) % 2 == 0:
+                required = (previous,)
+                observations = (filler, previous + filler)
+                expected = "现行证据不足，仅有已失效草案"
+                state = "insufficient"
+            yield Case(
+                f"{track}-{i:03d}", group, split, track, f"研究{topic}政策。",
+                followup, observations, required, expected, state,
+            )
+
+
+def report_cases(index: Path):
+    """Freeze sources from the existing real-report gold pages and local v2 index."""
+    pages = defaultdict(list)
+    for line in (index / "chunks.jsonl").read_text(encoding="utf8").splitlines():
+        chunk = json.loads(line)
+        meta = chunk["metadata"]
+        pages[meta.get("title"), str(meta.get("page"))].append(chunk["text"])
+    rows = [
+        json.loads(line)
+        for line in (ROOT / "retrieval_cases.jsonl").read_text(encoding="utf8").splitlines()
+    ]
+    picked = {"near": 0, "cross": 0}
+    for row in rows:
+        gold = [(x["title"], str(p)) for x in row["gold"] for p in x["pages"]]
+        if len(gold) < 2:
+            continue
+        bucket = "near" if len({title for title, _ in gold}) == 1 else "cross"
+        if picked[bucket] == 20:
+            continue
+        markers = tuple(f"[{title} p.{page}]" for title, page in gold)
+        observations = tuple(
+            marker + "\n" + "\n".join(pages[source])
+            for source, marker in zip(gold, markers, strict=True)
+        )
+        if not all(pages[source] for source in gold):
+            raise ValueError(f"Gold page absent from local index: {row['id']}")
+        picked[bucket] += 1
+        # The five-report corpus is reserved entirely for holdout, including cross-doc tasks.
+        yield Case(
+            "report-" + row["id"], "real-reports", "holdout", "report",
+            "阅读报告并跟踪待核实的问题。", row["query"], observations, markers, None,
+        )
+    if picked != {"near": 20, "cross": 20}:
+        raise ValueError(f"Incomplete report strata: {picked}")
+
+
+def cases(index: Path):
+    synthetic = list(synthetic_cases())
+    # Tune only on synthetic groups. This is 40 development / 80 holdout.
+    return synthetic + list(report_cases(index))
+
+
+def trajectory(case: Case):
+    messages = [SystemMessage(content=SYSTEM), HumanMessage(content=case.goal)]
+    for i, observation in enumerate(case.observations):
+        call_id = f"source-{i}"
+        messages.extend([
+            AIMessage(content="", tool_calls=[
+                {"id": call_id, "name": "read_source", "args": {"source": i}},
+            ]),
+            ToolMessage(content=observation, tool_call_id=call_id, name="read_source"),
+        ])
+    messages.extend([
+        AIMessage(content="已读工具结果，仍需核验细节。"),
+        HumanMessage(content=case.followup),
+    ])
+    return messages
+
+
+def evidence_complete(case: Case, messages):
+    text = "\n".join(str(message.content) for message in messages)
+    return all(gold in text for gold in case.required)
+
+
+def main():
+    from argparse import ArgumentParser
+
+    parser = ArgumentParser()
+    parser.add_argument("--index", type=Path, default=REPO / "data" / "index_local")
+    parser.add_argument("--output", type=Path, required=True)
+    args = parser.parse_args()
+    rows = cases(args.index)
+    assert len({row.id for row in rows}) == len(rows) == 120
+    assert all(evidence_complete(row, trajectory(row)) for row in rows)
+    args.output.parent.mkdir(parents=True, exist_ok=True)
+    with args.output.open("w", encoding="utf8", newline="\n") as out:
+        for row in rows:
+            out.write(json.dumps(asdict(row), ensure_ascii=False) + "\n")
+    print(Counter((row.split, row.track) for row in rows))
+
+
+if __name__ == "__main__":
+    main()
