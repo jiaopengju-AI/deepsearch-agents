@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import re
 from itertools import zip_longest
 from typing import Literal
 
@@ -13,9 +14,10 @@ from app.agent.memory.store import MemoryStore
 from app.rag.embedders.local_bge import LocalBGEEmbedder
 from app.rag.index.tokenize import tokenize
 
-RetrievalView = Literal["bm25", "dense", "multi_view", "gated_multi_view"]
+RetrievalView = Literal["bm25", "dense", "multi_view", "gated_multi_view", "routed"]
 MIN_COSINE = 0.50
 LEXICAL_MIN_COSINE = 0.40
+_REFERENCE_ID = re.compile(r"(?<![a-z0-9_-])[a-z][a-z0-9_]*-[0-9]+(?![a-z0-9_-])")
 
 
 class MultiViewMemoryRetriever(MemoryRetriever):
@@ -42,7 +44,29 @@ class MultiViewMemoryRetriever(MemoryRetriever):
             return []
         # A stable tie break avoids using wall-clock write timestamps for tied scores.
         items = sorted(eligible, key=lambda item: (item.normalized, item.thread_id))
-        lexical = self._bm25(items, query) if self.view != "dense" else []
+        if self.view == "routed":
+            requested = set(_REFERENCE_ID.findall(query.query.lower()))
+            if requested:
+                matched = [
+                    (
+                        item,
+                        float(
+                            len(
+                                requested.intersection(
+                                    _REFERENCE_ID.findall(item.content.lower())
+                                )
+                            )
+                        ),
+                    )
+                    for item in items
+                ]
+                exact = [hit for hit in matched if hit[1] > 0]
+                return sorted(exact, key=lambda hit: hit[1], reverse=True)[
+                    : query.top_k
+                ]
+        lexical = (
+            self._bm25(items, query) if self.view not in ("dense", "routed") else []
+        )
         semantic = []
         if self.view != "bm25":
             dense = self._dense_scores(items, query)

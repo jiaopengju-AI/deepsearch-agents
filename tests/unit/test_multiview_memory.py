@@ -62,6 +62,38 @@ def test_v4_is_selectable_without_changing_v3(monkeypatch):
         assert v3.name == "v3_long_term"
         assert not isinstance(v3.manager.retriever, MultiViewMemoryRetriever)
         assert selected.name == "v4_semantic"
-        assert selected.manager.retriever.view == "dense"
+        assert selected.manager.retriever.view == "routed"
     finally:
         factory.get_memory_strategy.cache_clear()
+
+
+def test_routed_reference_requires_a_full_id_in_an_eligible_memory():
+    store = InMemoryMemoryStore()
+    for memory_id, text, owner in [
+        ("match", "有效附件 mk-31", "A"),
+        ("prefix", "另一个附件 MK-310", "A"),
+        ("suffix", "附件补充页 MK-31-2", "A"),
+        ("foreign", "其他用户附件 MK-77", "B"),
+    ]:
+        store.add(
+            MemoryItem(
+                id=memory_id,
+                user_id=owner,
+                type=MemoryType.SEMANTIC,
+                content=text,
+                normalized=text,
+            )
+        )
+    embedder = RecordingEmbedder()
+    retriever = MultiViewMemoryRetriever(store, embedder, view="routed")
+    assert [
+        item.id
+        for item, _ in retriever.retrieve(
+            MemoryQuery(user_id="A", query="查询附件 MK-31")
+        )
+    ] == ["match"]
+    assert retriever.retrieve(MemoryQuery(user_id="A", query="查询附件 MK-77")) == []
+    assert embedder.texts == []
+
+    assert retriever.retrieve(MemoryQuery(user_id="A", query="按材料核对合同"))
+    assert len(embedder.texts) == 3

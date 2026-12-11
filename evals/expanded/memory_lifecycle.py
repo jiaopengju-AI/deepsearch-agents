@@ -35,11 +35,11 @@ def replay(
     extractor = RuleExtractor()
     store = InMemoryMemoryStore()
     manager = MemoryManager(store, extractor)
-    if view == "dense":
+    if view == "routed":
         strategy = SemanticMemoryStrategy(manager, embedder, min_cosine=min_cosine)
     else:
         strategy = strategy_class(manager)
-    if view in ("bm25", "multi_view", "gated_multi_view"):
+    if view in ("bm25", "dense", "multi_view", "gated_multi_view"):
         manager.retriever = MultiViewMemoryRetriever(
             store,
             embedder,
@@ -87,7 +87,7 @@ def replay(
         return dict(
             id=case["id"],
             kind=case["kind"],
-            strategy=strategy.name if view in (None, "dense") else view,
+            strategy=strategy.name if view in (None, "routed") else view,
             split=case.get("split", "regression"),
             passed=(
                 not missing
@@ -210,8 +210,8 @@ def main():
                 min_cosine=args.min_cosine,
             )
 
-        for view in ("bm25", "dense", "multi_view", "gated_multi_view"):
-            name = SemanticMemoryStrategy.name if view == "dense" else view
+        for view in ("bm25", "dense", "multi_view", "gated_multi_view", "routed"):
+            name = SemanticMemoryStrategy.name if view == "routed" else view
             methods[name] = lambda case, view=view: run_view(case, view)
     scores = defaultdict(list)
     args.output.parent.mkdir(parents=True, exist_ok=True)

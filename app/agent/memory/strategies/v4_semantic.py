@@ -1,4 +1,4 @@
-"""v4: reuse v3's write lifecycle and retrieve with local semantic embeddings."""
+"""v4: reuse v3's write lifecycle and route exact IDs or semantic queries."""
 
 from app.agent.memory.manager import MemoryManager
 from app.agent.memory.multi_view import MIN_COSINE, MultiViewMemoryRetriever
@@ -18,5 +18,5 @@ class SemanticMemoryStrategy(LongTermMemoryStrategy):
     ):
         super().__init__(manager)
         manager.retriever = MultiViewMemoryRetriever(
-            manager.store, embedder, view="dense", min_cosine=min_cosine
+            manager.store, embedder, view="routed", min_cosine=min_cosine
         )
