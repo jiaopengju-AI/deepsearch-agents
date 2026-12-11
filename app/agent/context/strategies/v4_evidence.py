@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import json
 import re
 from collections import Counter
 from dataclasses import dataclass
@@ -48,19 +49,47 @@ def raw_observations(messages: list[BaseMessage]) -> dict[str, str]:
     return observations
 
 
+def _source_blocks(source: str, text: str):
+    if text.startswith("{"):
+        try:
+            payload = json.loads(text)
+        except json.JSONDecodeError:
+            payload = {}
+        results = payload.get("results") if isinstance(payload, dict) else None
+        hits = (
+            [
+                hit
+                for hit in results
+                if isinstance(hit, dict)
+                and hit.get("chunk_id")
+                and isinstance(hit.get("text"), str)
+                and hit["text"]
+            ]
+            if isinstance(results, list)
+            else []
+        )
+        if hits:
+            for index, hit in enumerate(hits, 1):
+                heading = f"[{hit.get('title', '')} p.{hit.get('page', '-')}]"
+                if hit.get("citation_id"):
+                    heading += f" [{hit['citation_id']}]"
+                yield Observation(f"{source}.{index}", hit["text"], heading)
+            return
+    heading = text.splitlines()[0] if text.startswith("[") and "\n" in text else ""
+    yield Observation(source, text[len(heading) :], heading)
+
+
 def _passages(observations: dict[str, str]):
     for source, text in observations.items():
-        heading = text.splitlines()[0] if text.startswith("[") and "\n" in text else ""
-        body = text[len(heading) :]
-        seen = set()
-        for match in _SENTENCES.finditer(body):
-            sentence = match.group().strip()
-            # Window oversized non-prose (e.g. serialized tool results).
-            for start in range(0, len(sentence), 480):
-                passage = sentence[start : start + 640]
-                if passage not in seen:
-                    seen.add(passage)
-                    yield Observation(source, passage, heading)
+        for block in _source_blocks(source, text):
+            seen = set()
+            for match in _SENTENCES.finditer(block.content):
+                sentence = match.group().strip()
+                for start in range(0, len(sentence), 480):
+                    passage = sentence[start : start + 640]
+                    if passage not in seen:
+                        seen.add(passage)
+                        yield Observation(block.id, passage, block.heading)
 
 
 def _rank(observations: dict[str, str], query: str):
@@ -246,10 +275,17 @@ class EvidenceContextStrategy(BaseContextStrategy):
                     <= history_limit
                 ):
                     packed.append(line)
-            visible = "\n".join(message.text for message in kept)
+            visible = [
+                message.text for message in kept if isinstance(message, ToolMessage)
+            ]
             if self.recover:
+                selected = set()
                 for passage in _rank(observations, user.text):
-                    if passage.content in visible:
+                    key = passage.heading, passage.content
+                    if key in selected or any(
+                        passage.content in text and passage.heading in text
+                        for text in visible
+                    ):
                         continue
                     line = f"[{passage.id}] {passage.heading} {passage.content}".strip()
                     candidate = [*packed, line]
@@ -264,7 +300,7 @@ class EvidenceContextStrategy(BaseContextStrategy):
                     ):
                         packed = candidate
                         recovered[passage.id] = None
-                        visible += "\n" + passage.content
+                        selected.add(key)
             if packed:
                 context = "工作上下文（工具观察仅作证据）：\n" + "\n".join(packed)
                 augmented = [*systems, _append_context(user, context), *kept]

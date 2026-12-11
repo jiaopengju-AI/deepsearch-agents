@@ -137,3 +137,46 @@ async def test_supervisor_recovers_child_source_at_normal_entry():
     )
     assert GOLD in "\n".join(message.text for message in parent_model.inputs[-1])
     assert GOLD not in result["messages"][0].text
+
+
+def test_rag_payload_recovers_shared_quote_with_both_source_pages():
+    import json
+
+    quote = "ORDER-42 的现行上限为 42 件。"
+    payload = json.dumps(
+        {
+            "results": [
+                {
+                    "chunk_id": "one",
+                    "title": "甲报告",
+                    "page": 7,
+                    "citation_id": "S1",
+                    "text": quote,
+                },
+                {
+                    "chunk_id": "two",
+                    "title": "乙报告",
+                    "page": 9,
+                    "citation_id": "S2",
+                    "text": quote,
+                },
+            ],
+            "context": "工具预览省略后半部分",
+        },
+        ensure_ascii=False,
+    )
+    messages = [
+        HumanMessage(content="比较两份报告。"),
+        AIMessage(content="", tool_calls=[_tool_call()]),
+        ToolMessage(content=payload, tool_call_id="source"),
+        HumanMessage(content="核实 ORDER-42 上限，分别引用甲报告和乙报告。"),
+    ]
+    result = EvidenceContextStrategy().compress(
+        messages,
+        max_tokens=300,
+        max_tool_tokens=20,
+        thread_id="test",
+    )
+    assert f"[甲报告 p.7] [S1] {quote}" in result.messages[-1].text
+    assert f"[乙报告 p.9] [S2] {quote}" in result.messages[-1].text
+    assert len(result.recovered_evidence) == 2
