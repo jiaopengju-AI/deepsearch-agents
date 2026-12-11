@@ -17,6 +17,7 @@ from difflib import SequenceMatcher
 
 from app.agent.memory.extractor import MemoryExtractor, is_low_quality
 from app.agent.memory.retriever import MemoryRetriever
+from app.agent.memory.scope import is_temporary_history, is_temporary_instruction
 from app.rag.index.tokenize import tokenize
 from app.agent.memory.schemas import (
     MemoryCandidate,
@@ -134,6 +135,13 @@ class MemoryManager:
         episodic_only: bool = False,
     ) -> list[MemoryItem]:
         artifacts = artifacts or []
+        if is_temporary_instruction(task_query):
+            return [
+                self._write_temporary_history(
+                    user_id, thread_id, task_query, final_answer, artifacts
+                )
+            ]
+
         candidates = self.extractor.extract(
             task_query=task_query,
             final_answer=final_answer,
@@ -169,6 +177,34 @@ class MemoryManager:
             )
         return stored
 
+    def _write_temporary_history(
+        self,
+        user_id: str,
+        thread_id: str,
+        task_query: str,
+        final_answer: str,
+        artifacts: list[str],
+    ) -> MemoryItem:
+        # Keep scope from the original request even if extraction would paraphrase it.
+        content = (
+            f"任务：{redact_pii(task_query)[:240]}；"
+            f"产出：{redact_pii(', '.join(artifacts))[:100] or '无'}；"
+            f"结论：{redact_pii(final_answer)[:120]}"
+        )
+        normalized = f"temporary:{len(thread_id)}:{thread_id}:{normalize_text(content)}"
+        existing = self.store.find_by_normalized(user_id, normalized)
+        if existing is not None:
+            return existing
+        item = self._new_item(
+            user_id,
+            thread_id,
+            MemoryCandidate(type=MemoryType.EPISODIC, content=content),
+        )
+        item.normalized = normalized
+        item.metadata["scope"] = "temporary"
+        self.store.add(item)
+        return item
+
     def _revises_existing(self, user_id: str, candidate: MemoryCandidate) -> bool:
         """判断一条偏好/流程是否在改写已有记忆。
 
@@ -196,7 +232,7 @@ class MemoryManager:
         normalized = normalize_text(candidate.content)
         existing = self.store.find_by_normalized(user_id, normalized)
 
-        if existing:
+        if existing and not is_temporary_history(existing):
             # 完全重复：更新置信度/重要度，不新增
             existing.confidence = max(existing.confidence, candidate.confidence)
             existing.importance = max(existing.importance, candidate.importance)
@@ -216,7 +252,7 @@ class MemoryManager:
         best_ratio = 0.0
         best_overlap = 0.0
         for old in self.store.list(user_id):
-            if old.type != candidate.type:
+            if old.type != candidate.type or is_temporary_history(old):
                 continue
             ratio = similarity(old.content, candidate.content)
             overlap = token_overlap(old.content, candidate.content)

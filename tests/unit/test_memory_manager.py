@@ -2,7 +2,7 @@ from app.agent.memory.extractor import is_low_quality
 from app.agent.memory.manager import MemoryManager
 from app.agent.memory.retriever import MemoryRetriever
 from app.agent.memory.schemas import MemoryCandidate, MemoryQuery, MemoryType
-from app.agent.memory.store import InMemoryMemoryStore
+from app.agent.memory.store import InMemoryMemoryStore, SQLiteMemoryStore
 
 
 class FakeExtractor:
@@ -100,3 +100,43 @@ def test_episodic_similar_memories_merge():
     )
     manager.write_from_task("u1", "t2", task_query="q", final_answer="a")
     assert len(store.list("u1")) == 1
+
+
+def test_temporary_override_remains_history_after_reopening_sqlite(tmp_path):
+    db = tmp_path / "memory.sqlite"
+    manager = MemoryManager(
+        SQLiteMemoryStore(db),
+        FakeExtractor([MemoryCandidate(type=MemoryType.PROFILE, content="周报使用要点清单")]),
+    )
+    manager.write_from_task("u", "default", task_query="以后周报用要点清单", final_answer="好")
+    manager.extractor = FakeExtractor(
+        [MemoryCandidate(type=MemoryType.SEMANTIC, content="周报一律用对照表")]
+    )
+    stored = manager.write_from_task(
+        "u", "prior", task_query="这次周报改为对照表", final_answer="好"
+    )
+    assert stored[0].type == MemoryType.EPISODIC
+    manager.close()
+
+    manager = MemoryManager(SQLiteMemoryStore(db), FakeExtractor([]))
+    try:
+        defaults = manager.read_for_task("u", "周报长期默认格式")
+        assert "要点清单" in defaults
+        assert "对照表" not in defaults
+        history = manager.read_for_task("u", "上次周报用了什么")
+        assert "[仅历史]" in history and "对照表" in history
+    finally:
+        manager.close()
+
+
+def test_legacy_temporary_summary_is_hidden_from_ordinary_task():
+    manager, store = _manager([])
+    original = "仅本次直播回顾使用对照表"
+    old = manager._new_item(
+        "u",
+        "legacy",
+        MemoryCandidate(type=MemoryType.EPISODIC, content=f"任务：{original}；产出：无"),
+    )
+    store.add(old)
+    assert manager.read_for_task("u", "处理直播回顾") == ""
+    assert "[仅历史]" in manager.read_for_task("u", "上次直播回顾用了什么")

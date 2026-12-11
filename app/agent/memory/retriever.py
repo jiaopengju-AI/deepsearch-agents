@@ -1,5 +1,5 @@
 """
-记忆检索：BM25 + 重要度 + 新近度。
+默认记忆检索：词重叠 + 重要度 + 新近度。
 
 为什么不用纯向量
 ----------------
@@ -11,7 +11,8 @@ from __future__ import annotations
 
 from datetime import datetime, timezone
 
-from app.agent.memory.schemas import MemoryItem, MemoryQuery, MemoryType
+from app.agent.memory.schemas import MemoryItem, MemoryQuery
+from app.agent.memory.scope import is_temporary_history, requests_history
 from app.agent.memory.store import MemoryStore
 from app.rag.index.tokenize import tokenize
 
@@ -29,15 +30,21 @@ class MemoryRetriever:
     def __init__(self, store: MemoryStore):
         self.store = store
 
-    def retrieve(self, query: MemoryQuery) -> list[tuple[MemoryItem, float]]:
+    def eligible_items(self, query: MemoryQuery) -> list[MemoryItem]:
+        include_temporary = requests_history(query.query)
         items = [
             item
             for item in self.store.list(query.user_id)
             if not item.is_expired() and item.confidence >= query.min_confidence
+            and (include_temporary or not is_temporary_history(item))
         ]
         if query.types:
             allowed = set(query.types)
             items = [item for item in items if item.type in allowed]
+        return items
+
+    def retrieve(self, query: MemoryQuery) -> list[tuple[MemoryItem, float]]:
+        items = self.eligible_items(query)
         if not items:
             return []
 
@@ -75,7 +82,8 @@ class MemoryRetriever:
         lines = ["<memory>"]
         used = 0
         for index, (item, _score) in enumerate(hits, start=1):
-            line = f"[M{index}][{item.type.value}][{item.updated_at[:10]}] {item.content}"
+            scope = "[仅历史]" if is_temporary_history(item) else ""
+            line = f"[M{index}][{item.type.value}][{item.updated_at[:10]}]{scope} {item.content}"
             if used + len(line) > max_chars:
                 break
             lines.append(line)
