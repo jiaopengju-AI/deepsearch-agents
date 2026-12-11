@@ -90,6 +90,7 @@ def _build_langgraph_agent(
     *,
     checkpointer: Any,
     name: str,
+    context_version: str,
 ) -> Any:
     """组装 LangGraph 主图：先把每个子智能体编译成子图，再交给 supervisor。"""
     settings = get_settings()
@@ -105,6 +106,7 @@ def _build_langgraph_agent(
             tools=spec["tools"],
             model=model,
             checkpointer=subagent_checkpointer,
+            context_version=context_version,
         )
     return build_supervisor_graph(
         prompt_set=prompt_set,
@@ -113,6 +115,7 @@ def _build_langgraph_agent(
         model=model,
         checkpointer=checkpointer,
         name=name,
+        context_version=context_version,
     )
 
 
@@ -160,6 +163,8 @@ def build_agent(
     checkpointer = checkpointer or InMemorySaver()
 
     if backend == "deepagents":
+        if context_strategy == "v4":
+            raise ValueError("v4 上下文策略需要 LangGraph 后端")
         agent = _build_deepagents_agent(
             prompt_set,
             context_strategy=context_strategy,
@@ -170,6 +175,7 @@ def build_agent(
         agent = _build_langgraph_agent(
             prompt_set,
             checkpointer=checkpointer,
+            context_version=context_strategy,
             name=name,
         )
 

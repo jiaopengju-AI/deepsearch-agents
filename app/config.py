@@ -97,13 +97,14 @@ class Settings(BaseSettings):
 
     # ---- Agent / 版本开关 ----
     agent_version: Literal["v1", "v2", "v3"] = "v2"
-    context_strategy: Literal["v1", "v2", "v3"] = "v2"
+    context_strategy: Literal["v1", "v2", "v3", "v4"] = "v2"
     memory_strategy: Literal["v1", "v2", "v3"] = "v2"
     prompt_version: Literal["v1", "v2", "v3"] = "v2"
 
     # ---- 上下文预算 ----
     max_tool_output_tokens: int = 1500
     max_context_tokens: int = 30000
+    context_output_reserve_tokens: int = Field(default=2048, ge=0)
     max_agent_steps: int = 30
     max_tool_calls: int = 20
 

@@ -23,6 +23,7 @@ class CompressionResult:
     truncated_tools: int = 0
     summary_used: bool = False
     report_paths: list[str] = field(default_factory=list)
+    recovered_evidence: list[str] = field(default_factory=list)
 
     def to_dict(self) -> dict[str, Any]:
         return {
@@ -32,6 +33,7 @@ class CompressionResult:
             "truncated_tools": self.truncated_tools,
             "summary_used": self.summary_used,
             "report_paths": self.report_paths,
+            "recovered_evidence": self.recovered_evidence,
         }
 
 

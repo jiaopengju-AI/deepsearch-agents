@@ -16,12 +16,13 @@ import json
 import logging
 from typing import Any
 
-from langchain_core.messages import AIMessage, SystemMessage, ToolMessage
+from langchain_core.messages import AIMessage, ToolMessage
 from langchain_core.tools import tool
 from langgraph.graph import END, START, StateGraph
 from langgraph.types import interrupt
 
 from app.agent.context.hooks import compress_for_model
+from app.agent.context.strategies.v4_evidence import ARTIFACT_KEY
 from app.agent.graph.state import AgentState
 from app.agent.graph.subagents import bind_tools, run_subagent
 from app.api.context import get_thread_context
@@ -111,6 +112,7 @@ def build_supervisor_graph(
     model: Any,
     checkpointer: Any | None = None,
     name: str = "deepsearch-supervisor",
+    context_version: str | None = None,
 ) -> Any:
     """编译主图。
 
@@ -118,14 +120,16 @@ def build_supervisor_graph(
     :param tools: 主智能体自己的工具（文件读写/转换），不包含 task
     """
     task_tool = build_task_tool(list(subagents))
-    llm = bind_tools(model, [*tools, task_tool])
+    model_tools = [*tools, task_tool]
+    llm = bind_tools(model, model_tools)
     tools_by_name = {getattr(t, "name", ""): t for t in tools}
 
     async def supervisor_node(state: AgentState):
-        messages, _ = await compress_for_model(state.get("messages", []))
-        response = await llm.ainvoke(
-            [SystemMessage(content=prompt_set.main_system_prompt), *messages]
+        messages, _ = await compress_for_model(
+            state.get("messages", []), system_prompt=prompt_set.main_system_prompt,
+            tools=model_tools, version=context_version,
         )
+        response = await llm.ainvoke(messages)
         return {"messages": [response]}
 
     async def _run_call(call: dict, decisions: dict[str, dict]) -> ToolMessage:
@@ -154,14 +158,20 @@ def build_supervisor_graph(
                 return _error_message(call, "EMPTY_DESCRIPTION", "description 不能为空")
             parent = get_thread_context() or "default"
             sub_thread = f"{parent}:sub:{call_id}"
+            version = context_version or get_settings().context_strategy
+            observations = {} if version == "v4" else None
             try:
                 text = await run_subagent(
-                    subagents[target], description, thread_id=sub_thread
+                    subagents[target], description, thread_id=sub_thread,
+                    observations=observations,
                 )
             except Exception as exc:  # noqa: BLE001
                 logger.warning("子智能体 %s 执行失败：%s", target, exc)
                 return _error_message(call, "SUBAGENT_ERROR", str(exc))
-            return ToolMessage(content=text, tool_call_id=call_id, name=TASK_TOOL_NAME)
+            return ToolMessage(
+                content=text, tool_call_id=call_id, name=TASK_TOOL_NAME,
+                artifact={ARTIFACT_KEY: observations} if observations else None,
+            )
 
         # ③ 普通工具
         tool_obj = tools_by_name.get(name)

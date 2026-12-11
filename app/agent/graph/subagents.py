@@ -15,11 +15,12 @@ from __future__ import annotations
 import logging
 from typing import Any
 
-from langchain_core.messages import AIMessage, AnyMessage, SystemMessage
+from langchain_core.messages import AIMessage, AnyMessage
 from langgraph.graph import END, START, StateGraph
 from langgraph.prebuilt import ToolNode, tools_condition
 
 from app.agent.context.hooks import compress_for_model
+from app.agent.context.strategies.v4_evidence import raw_observations
 from app.agent.graph.state import AgentState
 from app.config import get_settings
 
@@ -71,6 +72,7 @@ def build_subagent(
     tools: list[Any],
     model: Any,
     checkpointer: Any | None = None,
+    context_version: str | None = None,
 ) -> Any:
     """编译一个子智能体子图。
 
@@ -80,10 +82,11 @@ def build_subagent(
     llm = bind_tools(model, tools)
 
     async def call_model(state: AgentState):
-        messages, _ = await compress_for_model(state.get("messages", []))
-        response = await llm.ainvoke(
-            [SystemMessage(content=system_prompt), *messages]
+        messages, _ = await compress_for_model(
+            state.get("messages", []), system_prompt=system_prompt,
+            tools=tools, version=context_version,
         )
+        response = await llm.ainvoke(messages)
         return {"messages": [response]}
 
     graph = StateGraph(AgentState)
@@ -102,6 +105,7 @@ async def run_subagent(
     thread_id: str,
     recursion_limit: int | None = None,
     max_attempts: int | None = None,
+    observations: dict[str, str] | None = None,
 ) -> str:
     """跑一次子智能体，只返回它的最终文本结论。
 
@@ -126,7 +130,10 @@ async def run_subagent(
             else:
                 payload = None  # 从 checkpoint 续跑
             result = await compiled.ainvoke(payload, config=config)
-            text = last_ai_text(result.get("messages", []))
+            messages = result.get("messages", [])
+            if observations is not None:
+                observations.update(raw_observations(messages))
+            text = last_ai_text(messages)
             return text or "（子智能体没有返回文本结论）"
         except Exception as exc:  # noqa: BLE001
             last_exc = exc

@@ -12,7 +12,8 @@ from __future__ import annotations
 
 from typing import Any
 
-from langchain_core.messages import AnyMessage
+from langchain_core.messages import AnyMessage, SystemMessage
+from langchain_core.messages.utils import count_tokens_approximately
 
 from app.agent.context.manager import get_context_strategy
 from app.api.context import get_thread_context
@@ -23,6 +24,9 @@ async def compress_for_model(
     messages: list[AnyMessage],
     *,
     thread_id: str | None = None,
+    system_prompt: str | None = None,
+    tools: list[Any] | None = None,
+    version: str | None = None,
 ) -> tuple[list[AnyMessage], Any]:
     """按当前策略压缩消息，返回 (新消息, CompressionResult)。
 
@@ -30,11 +34,20 @@ async def compress_for_model(
     避免阻塞事件循环。
     """
     settings = get_settings()
-    strategy = get_context_strategy()
+    version = version or settings.context_strategy
+    strategy = get_context_strategy(version)
+    prefix = [SystemMessage(content=system_prompt)] if system_prompt is not None else []
+    budget = settings.max_context_tokens
+    if version == "v4":
+        budget -= settings.context_output_reserve_tokens
+        if tools:
+            budget -= count_tokens_approximately([], tools=tools)
+        messages = [*prefix, *messages]
+        prefix = []
     result = await strategy.acompress(
         list(messages),
-        max_tokens=settings.max_context_tokens,
+        max_tokens=budget,
         max_tool_tokens=settings.max_tool_output_tokens,
         thread_id=thread_id or get_thread_context() or "default",
     )
-    return result.messages, result
+    return [*prefix, *result.messages], result

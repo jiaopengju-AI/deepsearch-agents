@@ -9,6 +9,7 @@ from app.agent.context.strategies.base import ContextStrategy
 from app.agent.context.strategies.v1_truncate import TruncateStrategy
 from app.agent.context.strategies.v2_llm_summarize import LLMSummarizeStrategy
 from app.agent.context.strategies.v3_hierarchical import HierarchicalStrategy
+from app.agent.context.strategies.v4_evidence import EvidenceContextStrategy
 from app.config import get_settings
 
 
@@ -21,6 +22,8 @@ def get_context_strategy(version: str | None = None) -> ContextStrategy:
         return LLMSummarizeStrategy()
     if version == "v3":
         return HierarchicalStrategy()
+    if version == "v4":
+        return EvidenceContextStrategy()
     raise ValueError(f"未知上下文策略：{version}")
 
 
