@@ -130,7 +130,7 @@ async def run_deep_agent(
     monitor.report_session_dir(session_dir_str)
 
     # 长期记忆：任务开始前按 query 检索，注入到用户消息的 <memory> 段。
-    # v1 只读同 thread 的会话缓冲；v2 读 episodic；v3 读四类记忆。
+    # v1 只读同 thread 的会话缓冲，v2 读 episodic，v3/v4 读取四类记忆。
     memory_strategy = None
     memory_context = ""
     if task_query:
